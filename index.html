@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Система поддержания скорости с фазовым портретом</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%);
+            color: #e6e6e6;
+            min-height: 100vh;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            color: #00d4ff;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.3);
+        }
+        
+        .subtitle {
+            font-size: 1.1rem;
+            color: #a9a9a9;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .system-description {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            border-left: 4px solid #00d4ff;
+        }
+        
+        .equations {
+            font-family: 'Courier New', monospace;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-size: 1.1rem;
+        }
+        
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+        
+        @media (max-width: 900px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .panel {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .panel-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #00d4ff;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .panel-title i {
+            font-size: 1.3rem;
+        }
+        
+        /* График ускорения */
+        .acceleration-container {
+            position: relative;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .acceleration-line {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translateY(-50%);
+        }
+        
+        .acceleration-indicator {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 40px;
+            height: 40px;
+            background: #00d4ff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.7);
+            transition: all 0.5s ease;
+            z-index: 3;
+        }
+        
+        .acceleration-bar {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 20px;
+            height: 0;
+            background: linear-gradient(to top, #00d4ff, #0077ff);
+            transform: translateX(-50%);
+            transition: height 0.5s ease;
+            border-radius: 5px 5px 0 0;
+        }
+        
+        .acceleration-labels {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #a9a9a9;
+        }
+        
+        /* Фазовый портрет */
+        .phase-portrait-container {
+            height: 400px;
+            position: relative;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+        
+        #phaseCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        
+        .phase-labels {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        
+        .x-label {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+        }
+        
+        .y-label {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 0.9rem;
+        }
+        
+        .zero-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(255, 255, 255, 0.5);
+            font-size: 0.8rem;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 5px;
+            border-radius: 3px;
+        }
+        
+        /* Управление и информация */
+        .controls-info {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-top: 30px;
+        }
+        
+        @media (max-width: 900px) {
+            .controls-info {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .controls, .info {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .control-group {
+            margin-bottom: 20px;
+        }
+        
+        .control-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: #00d4ff;
+        }
+        
+        .slider-container {
+            margin-bottom: 15px;
+        }
+        
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        
+        .slider-value {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            -webkit-appearance: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            outline: none;
+        }
+        
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #00d4ff;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(0, 212, 255, 0.7);
+        }
+        
+        .buttons {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #0077ff 0%, #00d4ff 100%);
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        button:hover {
+            background: linear-gradient(135deg, #00d4ff 0%, #0077ff 100%);
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 212, 255, 0.4);
+        }
+        
+        button:active {
+            transform: translateY(0);
+        }
+        
+        .button-reset {
+            background: linear-gradient(135deg, #ff416c 0%, #ff4b2b 100%);
+        }
+        
+        .button-reset:hover {
+            background: linear-gradient(135deg, #ff4b2b 0%, #ff416c 100%);
+            box-shadow: 0 5px 15px rgba(255, 65, 108, 0.4);
+        }
+        
+        .current-values {
+            display: flex;
+            justify-content: space-around;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        
+        .value-item {
+            text-align: center;
+        }
+        
+        .value-label {
+            font-size: 0.9rem;
+            color: #a9a9a9;
+            margin-bottom: 5px;
+        }
+        
+        .value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #00d4ff;
+        }
+        
+        .unit {
+            font-size: 1rem;
+            color: #a9a9a9;
+            margin-left: 5px;
+        }
+        
+        .info-list {
+            list-style-type: none;
+        }
+        
+        .info-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .info-list li i {
+            color: #00d4ff;
+        }
+        
+        .convergence-status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
+        
+        .status-text {
+            font-size: 1.1rem;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .converging {
+            color: #4ade80;
+        }
+        
+        .diverging {
+            color: #f87171;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            color: #a9a9a9;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-car"></i> Система поддержания скорости автомобиля</h1>
+            <p class="subtitle">Фазовый портрет сходится к центру, демонстрируя стабилизацию системы управления</p>
+        </header>
+        
+        <div class="system-description">
+            <p>Система управления скоростью автомобиля описывается уравнениями:</p>
+            <div class="equations">
+                dv/dt = u &nbsp;&nbsp;&nbsp;&nbsp;// ускорение (изменение скорости)<br>
+                dx/dt = v &nbsp;&nbsp;&nbsp;&nbsp;// скорость (изменение положения)<br>
+                |u| ≤ 1 &nbsp;&nbsp;&nbsp;&nbsp;// ограничение управления<br><br>
+                u = -k₁·v - k₂·x &nbsp;&nbsp;&nbsp;&nbsp;// закон управления с обратной связью
+            </div>
+            <p>Цель системы — стабилизировать автомобиль в точке (x=0, v=0). Фазовый портрет показывает траектории движения в координатах (x, v) и демонстрирует сходимость к центру при правильных параметрах управления.</p>
+        </div>
+        
+        <div class="content">
+            <div class="panel">
+                <h2 class="panel-title"><i class="fas fa-tachometer-alt"></i> Ускорение автомобиля</h2>
+                <div class="acceleration-container">
+                    <div class="acceleration-line"></div>
+                    <div class="acceleration-bar" id="accelerationBar"></div>
+                    <div class="acceleration-indicator" id="accelerationIndicator">0.0</div>
+                </div>
+                <div class="acceleration-labels">
+                    <span>-1.0 (торможение)</span>
+                    <span>0 (постоянная скорость)</span>
+                    <span>+1.0 (разгон)</span>
+                </div>
+                
+                <div class="current-values">
+                    <div class="value-item">
+                        <div class="value-label">Ускорение (u)</div>
+                        <div class="value" id="currentAcceleration">0.0<span class="unit">м/с²</span></div>
+                    </div>
+                    <div class="value-item">
+                        <div class="value-label">Скорость (v)</div>
+                        <div class="value" id="currentSpeed">0.0<span class="unit">м/с</span></div>
+                    </div>
+                    <div class="value-item">
+                        <div class="value-label">Положение (x)</div>
+                        <div class="value" id="currentPosition">0.0<span class="unit">м</span></div>
+                    </div>
+                </div>
+                
+                <div class="convergence-status">
+                    <div class="status-text" id="convergenceStatus">Система стабильна</div>
+                    <div id="distanceToCenter">Расстояние до центра: 0.00</div>
+                </div>
+            </div>
+            
+            <div class="panel">
+                <h2 class="panel-title"><i class="fas fa-project-diagram"></i> Фазовый портрет (x, v)</h2>
+                <div class="phase-portrait-container">
+                    <canvas id="phaseCanvas"></canvas>
+                    <div class="phase-labels">
+                        <div class="x-label">Положение (x)</div>
+                        <div class="y-label">Скорость (v)</div>
+                        <div class="zero-label">(0, 0)</div>
+                    </div>
+                </div>
+                <div class="acceleration-labels">
+                    <span>Начальные условия определяют траекторию</span>
+                    <span>Цель: сходимость к центру (0, 0)</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="controls-info">
+            <div class="controls">
+                <h2 class="panel-title"><i class="fas fa-sliders-h"></i> Управление системой</h2>
+                
+                <div class="control-group">
+                    <div class="control-title">Начальные условия</div>
+                    
+                    <div class="slider-container">
+                        <div class="slider-label">
+                            <span>Начальное положение (x₀):</span>
+                            <span class="slider-value" id="initialXValue">20.0 м</span>
+                        </div>
+                        <input type="range" id="initialX" min="-40" max="40" step="1" value="20">
+                    </div>
+                    
+                    <div class="slider-container">
+                        <div class="slider-label">
+                            <span>Начальная скорость (v₀):</span>
+                            <span class="slider-value" id="initialVValue">15.0 м/с</span>
+                        </div>
+                        <input type="range" id="initialV" min="-20" max="20" step="0.5" value="15">
+                    </div>
+                </div>
+                
+                <div class="control-group">
+                    <div class="control-title">Параметры управления</div>
+                    
+                    <div class="slider-container">
+                        <div class="slider-label">
+                            <span>Коэффициент скорости (k₁):</span>
+                            <span class="slider-value" id="k1Value">0.3</span>
+                        </div>
+                        <input type="range" id="k1" min="0.05" max="0.8" step="0.05" value="0.3">
+                    </div>
+                    
+                    <div class="slider-container">
+                        <div class="slider-label">
+                            <span>Коэффициент положения (k₂):</span>
+                            <span class="slider-value" id="k2Value">0.05</span>
+                        </div>
+                        <input type="range" id="k2" min="0.01" max="0.2" step="0.01" value="0.05">
+                    </div>
+                </div>
+                
+                <div class="buttons">
+                    <button id="startButton">
+                        <i class="fas fa-play"></i> Запуск системы
+                    </button>
+                    <button id="resetButton" class="button-reset">
+                        <i class="fas fa-redo"></i> Сброс
+                    </button>
+                </div>
+                
+                <div class="current-values">
+                    <div class="value-item">
+                        <div class="value-label">Коэффициент k₁</div>
+                        <div class="value" id="currentK1">0.30</div>
+                    </div>
+                    <div class="value-item">
+                        <div class="value-label">Коэффициент k₂</div>
+                        <div class="value" id="currentK2">0.05</div>
+                    </div>
+                    <div class="value-item">
+                        <div class="value-label">Время</div>
+                        <div class="value" id="currentTime">0.0<span class="unit">с</span></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="info">
+                <h2 class="panel-title"><i class="fas fa-info-circle"></i> О фазовом портрете</h2>
+                
+                <ul class="info-list">
+                    <li><i class="fas fa-bullseye"></i> <strong>Центр (0, 0)</strong> — точка равновесия системы, к которой должны сходиться все траектории.</li>
+                    <li><i class="fas fa-wave-square"></i> <strong>Траектории</strong> — пути движения системы в фазовом пространстве. Цвет показывает "возраст" траектории.</li>
+                    <li><i class="fas fa-arrows-alt-h"></i> <strong>Спиральное движение</strong> — при правильных параметрах система совершает затухающие колебания, приближаясь к центру.</li>
+                    <li><i class="fas fa-exclamation-triangle"></i> <strong>Расхождение</strong> — если параметры выбраны неправильно, система может удаляться от центра.</li>
+                    <li><i class="fas fa-cogs"></i> <strong>Закон управления</strong> — u = -k₁·v - k₂·x создает силу, возвращающую систему к положению равновесия.</li>
+                </ul>
+                
+                <div class="equations" style="margin-top: 20px; font-size: 1rem;">
+                    <strong>Условие устойчивости:</strong> k₁ > 0, k₂ > 0, k₁² > 4k₂<br>
+                    При нарушении этих условий система становится неустойчивой.
+                </div>
+            </div>
+        </div>
+        
+        <div class="footer">
+            <p>Визуализация фазового портрета системы управления скоростью автомобиля | dv/dt = u, dx/dt = v, |u| ≤ 1</p>
+        </div>
+    </div>
+
+    <script>
+        // Элементы DOM
+        const accelerationIndicator = document.getElementById('accelerationIndicator');
+        const accelerationBar = document.getElementById('accelerationBar');
+        const currentAcceleration = document.getElementById('currentAcceleration');
+        const currentSpeed = document.getElementById('currentSpeed');
+        const currentPosition = document.getElementById('currentPosition');
+        const currentTime = document.getElementById('currentTime');
+        const currentK1 = document.getElementById('currentK1');
+        const currentK2 = document.getElementById('currentK2');
+        const convergenceStatus = document.getElementById('convergenceStatus');
+        const distanceToCenter = document.getElementById('distanceToCenter');
+        
+        const phaseCanvas = document.getElementById('phaseCanvas');
+        const ctx = phaseCanvas.getContext('2d');
+        
+        // Элементы управления
+        const initialXSlider = document.getElementById('initialX');
+        const initialXValue = document.getElementById('initialXValue');
+        const initialVSlider = document.getElementById('initialV');
+        const initialVValue = document.getElementById('initialVValue');
+        const k1Slider = document.getElementById('k1');
+        const k1Value = document.getElementById('k1Value');
+        const k2Slider = document.getElementById('k2');
+        const k2Value = document.getElementById('k2Value');
+        const startButton = document.getElementById('startButton');
+        const resetButton = document.getElementById('resetButton');
+        
+        // Параметры системы
+        let x = parseFloat(initialXSlider.value); // положение
+        let v = parseFloat(initialVSlider.value); // скорость
+        let u = 0; // управление (ускорение)
+        
+        let k1 = parseFloat(k1Slider.value); // коэффициент для скорости
+        let k2 = parseFloat(k2Slider.value); // коэффициент для положения
+        
+        // Состояние системы
+        let isRunning = false;
+        let animationId = null;
+        let time = 0;
+        const dt = 0.05; // шаг времени для симуляции
+        
+        // История траектории для фазового портрета
+        let trajectory = [];
+        const maxTrajectoryLength = 500;
+        
+        // Инициализация канваса
+        function initCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = phaseCanvas.getBoundingClientRect();
+            
+            phaseCanvas.width = rect.width * dpr;
+            phaseCanvas.height = rect.height * dpr;
+            
+            ctx.scale(dpr, dpr);
+            phaseCanvas.style.width = `${rect.width}px`;
+            phaseCanvas.style.height = `${rect.height}px`;
+            
+            drawPhasePortrait();
+        }
+        
+        // Рисование фазового портрета
+        function drawPhasePortrait() {
+            const width = phaseCanvas.width / (window.devicePixelRatio || 1);
+            const height = phaseCanvas.height / (window.devicePixelRatio || 1);
+            
+            // Очищаем канвас
+            ctx.clearRect(0, 0, width, height);
+            
+            // Рисуем сетку
+            drawGrid(width, height);
+            
+            // Рисуем оси
+            drawAxes(width, height);
+            
+            // Рисуем траекторию
+            drawTrajectory(width, height);
+            
+            // Рисуем векторное поле (опционально, для визуализации)
+            drawVectorField(width, height);
+            
+            // Рисуем текущую точку
+            drawCurrentPoint(width, height);
+        }
+        
+        // Рисование сетки
+        function drawGrid(width, height) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+            ctx.lineWidth = 1;
+            
+            // Вертикальные линии
+            for (let i = -5; i <= 5; i++) {
+                const x = width/2 + i * width/10;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            
+            // Горизонтальные линии
+            for (let i = -5; i <= 5; i++) {
+                const y = height/2 + i * height/10;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+        }
+        
+        // Рисование осей
+        function drawAxes(width, height) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+            ctx.lineWidth = 2;
+            
+            // Ось X (положение)
+            ctx.beginPath();
+            ctx.moveTo(0, height/2);
+            ctx.lineTo(width, height/2);
+            ctx.stroke();
+            
+            // Ось Y (скорость)
+            ctx.beginPath();
+            ctx.moveTo(width/2, 0);
+            ctx.lineTo(width/2, height);
+            ctx.stroke();
+            
+            // Стрелки на осях
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            
+            // Стрелка оси X
+            ctx.beginPath();
+            ctx.moveTo(width - 10, height/2 - 5);
+            ctx.lineTo(width, height/2);
+            ctx.lineTo(width - 10, height/2 + 5);
+            ctx.fill();
+            
+            // Стрелка оси Y
+            ctx.beginPath();
+            ctx.moveTo(width/2 - 5, 10);
+            ctx.lineTo(width/2, 0);
+            ctx.lineTo(width/2 + 5, 10);
+            ctx.fill();
+            
+            // Подписи осей
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+            ctx.font = '14px Arial';
+            ctx.fillText('x', width - 20, height/2 - 10);
+            ctx.fillText('v', width/2 + 10, 20);
+        }
+        
+        // Рисование траектории
+        function drawTrajectory(width, height) {
+            if (trajectory.length < 2) return;
+            
+            const scaleX = width / 100; // масштаб для x: от -50 до 50
+            const scaleY = height / 40; // масштаб для v: от -20 до 20
+            
+            // Рисуем траекторию с градиентом (старые точки бледнее)
+            for (let i = 1; i < trajectory.length; i++) {
+                const point1 = trajectory[i-1];
+                const point2 = trajectory[i];
+                
+                // Вычисляем прозрачность в зависимости от возраста точки
+                const alpha = Math.min(1, 0.2 + 0.8 * i / trajectory.length);
+                
+                // Преобразуем координаты
+                const x1 = width/2 + point1.x * scaleX;
+                const y1 = height/2 - point1.v * scaleY; // инвертируем v для правильного отображения
+                
+                const x2 = width/2 + point2.x * scaleX;
+                const y2 = height/2 - point2.v * scaleY;
+                
+                // Рисуем линию
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                ctx.strokeStyle = `rgba(0, 212, 255, ${alpha})`;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            }
+        }
+        
+        // Рисование векторного поля (направления движения)
+        function drawVectorField(width, height) {
+            const scaleX = width / 100;
+            const scaleY = height / 40;
+            const step = 15; // шаг между векторами
+            
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+            ctx.lineWidth = 1;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+            
+            for (let gridX = -40; gridX <= 40; gridX += step) {
+                for (let gridV = -15; gridV <= 15; gridV += step) {
+                    // Вычисляем управление для этой точки
+                    const control = calculateControlForPoint(gridX, gridV);
+                    
+                    // Преобразуем координаты
+                    const xPos = width/2 + gridX * scaleX;
+                    const yPos = height/2 - gridV * scaleY;
+                    
+                    // Ограничиваем длину вектора
+                    const vectorScale = 8;
+                    const dx = 0; // по x всегда v
+                    const dy = -control * vectorScale; // по v управление u
+                    
+                    // Рисуем вектор
+                    ctx.beginPath();
+                    ctx.moveTo(xPos, yPos);
+                    ctx.lineTo(xPos + dx, yPos + dy);
+                    ctx.stroke();
+                    
+                    // Рисуем стрелку
+                    drawArrowhead(xPos, yPos, xPos + dx, yPos + dy, 5);
+                }
+            }
+        }
+        
+        // Рисование стрелки на конце вектора
+        function drawArrowhead(fromX, fromY, toX, toY, size) {
+            const angle = Math.atan2(toY - fromY, toX - fromX);
+            
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(
+                toX - size * Math.cos(angle - Math.PI/6),
+                toY - size * Math.sin(angle - Math.PI/6)
+            );
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(
+                toX - size * Math.cos(angle + Math.PI/6),
+                toY - size * Math.sin(angle + Math.PI/6)
+            );
+            ctx.stroke();
+        }
+        
+        // Рисование текущей точки
+        function drawCurrentPoint(width, height) {
+            const scaleX = width / 100;
+            const scaleY = height / 40;
+            
+            const xPos = width/2 + x * scaleX;
+            const yPos = height/2 - v * scaleY;
+            
+            // Рисуем точку
+            ctx.beginPath();
+            ctx.arc(xPos, yPos, 8, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff416c';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Рисуем маленький крестик в центре
+            ctx.beginPath();
+            ctx.moveTo(xPos - 4, yPos);
+            ctx.lineTo(xPos + 4, yPos);
+            ctx.moveTo(xPos, yPos - 4);
+            ctx.lineTo(xPos, yPos + 4);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+        }
+        
+        // Вычисление управления для точки (для векторного поля)
+        function calculateControlForPoint(xPoint, vPoint) {
+            let control = -k1 * vPoint - k2 * xPoint;
+            
+            // Ограничиваем управление
+            control = Math.max(Math.min(control, 1), -1);
+            
+            return control;
+        }
+        
+        // Обновление отображаемых значений
+        function updateDisplayValues() {
+            // Ускорение
+            const indicatorPosition = 50 + u * 50; // в процентах от центра
+            const barHeight = Math.abs(u) * 90; // в процентах
+            
+            accelerationIndicator.textContent = u.toFixed(2);
+            accelerationIndicator.style.left = `${indicatorPosition}%`;
+            accelerationIndicator.style.background = u >= 0 ? 
+                `linear-gradient(135deg, #00d4ff, #0077ff)` : 
+                `linear-gradient(135deg, #ff416c, #ff4b2b)`;
+                
+            accelerationBar.style.height = `${barHeight}px`;
+            accelerationBar.style.background = u >= 0 ? 
+                `linear-gradient(to top, #00d4ff, #0077ff)` : 
+                `linear-gradient(to top, #ff416c, #ff4b2b)`;
+                
+            // Текущие значения
+            currentAcceleration.textContent = Math.abs(u) < 0.01 ? "0.00" : u.toFixed(2);
+            currentSpeed.textContent = Math.abs(v) < 0.01 ? "0.00" : v.toFixed(2);
+            currentPosition.textContent = Math.abs(x) < 0.01 ? "0.00" : x.toFixed(2);
+            currentTime.textContent = time.toFixed(1);
+            currentK1.textContent = k1.toFixed(2);
+            currentK2.textContent = k2.toFixed(2);
+            
+            // Расстояние до центра
+            const distance = Math.sqrt(x*x + v*v);
+            distanceToCenter.textContent = `Расстояние до центра: ${distance.toFixed(2)}`;
+            
+            // Определяем, сходится ли система
+            const isConverging = distance < 0.5 || (trajectory.length > 10 && 
+                              distance < trajectory[Math.max(0, trajectory.length-10)].distance);
+            
+            convergenceStatus.textContent = isConverging ? "Система сходится к центру" : "Система в процессе стабилизации";
+            convergenceStatus.className = isConverging ? "status-text converging" : "status-text";
+            
+            // Добавляем точку в траекторию
+            trajectory.push({x, v, distance, time});
+            
+            // Ограничиваем длину траектории
+            if (trajectory.length > maxTrajectoryLength) {
+                trajectory.shift();
+            }
+            
+            // Перерисовываем фазовый портрет
+            drawPhasePortrait();
+        }
+        
+        // Функция управления системой
+        function calculateControl() {
+            // Закон управления с обратной связью
+            let control = -k1 * v - k2 * x;
+            
+            // Ограничиваем управление |u| ≤ 1
+            control = Math.max(Math.min(control, 1), -1);
+            
+            return control;
+        }
+        
+        // Шаг симуляции
+        function simulationStep() {
+            // Вычисляем управление
+            u = calculateControl();
+            
+            // Интегрируем скорость и положение (метод Эйлера)
+            v += u * dt;
+            x += v * dt;
+            
+            time += dt;
+            
+            // Обновляем отображение
+            updateDisplayValues();
+            
+            // Продолжаем анимацию, если система запущена
+            if (isRunning) {
+                animationId = requestAnimationFrame(simulationStep);
+            }
+        }
+        
+        // Запуск системы
+        function startSystem() {
+            if (isRunning) return;
+            
+            isRunning = true;
+            startButton.innerHTML = '<i class="fas fa-pause"></i> Пауза';
+            startButton.style.background = 'linear-gradient(135deg, #ffb347 0%, #ffcc33 100%)';
+            
+            simulationStep();
+        }
+        
+        // Остановка системы
+        function pauseSystem() {
+            isRunning = false;
+            startButton.innerHTML = '<i class="fas fa-play"></i> Продолжить';
+            startButton.style.background = 'linear-gradient(135deg, #0077ff 0%, #00d4ff 100%)';
+            
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+        }
+        
+        // Сброс системы
+        function resetSystem() {
+            isRunning = false;
+            startButton.innerHTML = '<i class="fas fa-play"></i> Запуск системы';
+            startButton.style.background = 'linear-gradient(135deg, #0077ff 0%, #00d4ff 100%)';
+            
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            
+            // Сбрасываем параметры
+            x = parseFloat(initialXSlider.value);
+            v = parseFloat(initialVSlider.value);
+            u = 0;
+            time = 0;
+            trajectory = [];
+            
+            // Обновляем отображение
+            updateDisplayValues();
+        }
+        
+        // Проверка устойчивости системы
+        function checkStability() {
+            // Для системы второго порядка с коэффициентами k1 и k2
+            // Условие устойчивости: k1 > 0, k2 > 0, k1² > 4k₂
+            const isStable = k1 > 0 && k2 > 0 && (k1*k1 > 4*k2);
+            
+            if (!isStable) {
+                convergenceStatus.textContent = "Внимание: параметры могут вызвать неустойчивость!";
+                convergenceStatus.className = "status-text diverging";
+            }
+            
+            return isStable;
+        }
+        
+        // Обработчики событий
+        startButton.addEventListener('click', function() {
+            if (isRunning) {
+                pauseSystem();
+            } else {
+                startSystem();
+            }
+        });
+        
+        resetButton.addEventListener('click', resetSystem);
+        
+        // Обработчики слайдеров
+        initialXSlider.addEventListener('input', function() {
+            x = parseFloat(this.value);
+            initialXValue.textContent = `${x.toFixed(1)} м`;
+            if (!isRunning) updateDisplayValues();
+        });
+        
+        initialVSlider.addEventListener('input', function() {
+            v = parseFloat(this.value);
+            initialVValue.textContent = `${v.toFixed(1)} м/с`;
+            if (!isRunning) updateDisplayValues();
+        });
+        
+        k1Slider.addEventListener('input', function() {
+            k1 = parseFloat(this.value);
+            k1Value.textContent = k1.toFixed(2);
+            currentK1.textContent = k1.toFixed(2);
+            checkStability();
+        });
+        
+        k2Slider.addEventListener('input', function() {
+            k2 = parseFloat(this.value);
+            k2Value.textContent = k2.toFixed(2);
+            currentK2.textContent = k2.toFixed(2);
+            checkStability();
+        });
+        
+        // Инициализация
+        function init() {
+            // Устанавливаем начальные значения
+            initialXValue.textContent = `${x.toFixed(1)} м`;
+            initialVValue.textContent = `${v.toFixed(1)} м/с`;
+            k1Value.textContent = k1.toFixed(2);
+            k2Value.textContent = k2.toFixed(2);
+            
+            // Инициализируем канвас
+            initCanvas();
+            
+            // Проверяем устойчивость
+            checkStability();
+            
+            // Первоначальное обновление отображения
+            updateDisplayValues();
+            
+            // Обработка изменения размера окна
+            window.addEventListener('resize', initCanvas);
+        }
+        
+        // Запуск инициализации после загрузки страницы
+        window.addEventListener('load', init);
+    </script>
+</body>
+</html>
